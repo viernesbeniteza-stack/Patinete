@@ -1,0 +1,261 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Mi patinete</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<style>
+:root{--bg:#eef1f4;--fg:#152033;--mut:#5d6b80;--line:#cdd5df;--ac:#2456e6;--ok:#10865a;--hot:#c4341f}
+.dark{--bg:#161718;--fg:#f1f1f0;--mut:#a3a5a8;--line:#35373a;--ac:#d6d8db;--ok:#3fd69b;--hot:#ff7a63}
+*{box-sizing:border-box;margin:0}
+body{background:var(--bg);color:var(--fg);font-family:system-ui,sans-serif;font-variant-numeric:tabular-nums;min-height:100vh;padding:max(10px,env(safe-area-inset-top)) 14px 14px}
+nav{display:flex;gap:6px;flex-wrap:wrap}
+button,input{font:inherit;color:var(--fg);background:none;border:1px solid var(--line);border-radius:8px;padding:8px 12px}
+button.on{border-color:var(--ac);color:var(--ac)}
+#msg{color:var(--mut);padding:8px 0;font-size:14px}
+#dash{display:grid;grid-template-columns:1fr 1.6fr 1fr;gap:10px;align-items:center;text-align:center}
+#arc{width:100%;max-height:42vh;fill:none;stroke-width:12}
+#arc .bg{stroke:var(--line)}#acc,#reg{stroke-dasharray:0 200;transition:stroke-dasharray .15s}
+#acc{stroke:var(--ok)}#reg{stroke:#e9a21b}body.fast #acc,body.fast #reg{stroke:var(--bg)}
+#mid{position:relative}
+#spd{margin-top:-18%;position:relative;font-size:min(18vw,34vh);font-weight:800;line-height:.95;letter-spacing:-.04em}
+.k{display:block;color:var(--mut);font-size:13px}
+.v{display:block;font-size:clamp(20px,4.5vw,36px);font-weight:700;margin-bottom:14px}
+#bar{height:12px;border:1px solid var(--line);border-radius:6px;overflow:hidden;margin-bottom:14px}
+#fill{height:100%;width:0;background:var(--ok)}
+#all,#cfg{display:none;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:4px 14px}
+#all div{border-bottom:1px solid var(--line)}
+#all .v{font-size:22px;margin:2px 0 6px}
+label{color:var(--mut);font-size:14px}label input{width:100%;margin-top:4px}
+.hot{color:var(--hot)}
+body.fast{background:var(--hot);color:var(--bg);--mut:var(--bg);--line:var(--bg);--ac:var(--bg);--ok:var(--bg)}body.fast .hot{color:var(--bg)}
+@media(orientation:portrait){#dash{grid-template-columns:1fr 1fr}#mid{grid-column:1/-1;order:-1}#spd{font-size:30vw}}
+#acc,#reg{opacity:0}
+#sign{position:fixed;left:12px;bottom:12px;z-index:1000;width:64px;height:64px;border-radius:50%;background:#fff;color:#000;border:7px solid #d51f1f;display:grid;place-items:center;font-size:24px;font-weight:800}
+#map{display:none;gap:8px}#find{display:flex;gap:6px}#find input{flex:1;min-width:0}
+#view{height:65vh;border-radius:8px}
+header{display:flex;align-items:center;gap:8px}header b{flex:1}
+#dot{width:10px;height:10px;border-radius:50%;background:var(--mut)}#dot.live{background:var(--ok)}
+nav{position:fixed;left:0;right:0;bottom:0;z-index:1001;display:grid;grid-template-columns:repeat(4,1fr);background:var(--bg);border-top:1px solid var(--line);padding:4px 4px max(4px,env(safe-area-inset-bottom))}
+nav button{border:0;display:grid;justify-items:center;gap:2px;font-size:12px;padding:6px}
+nav button.on{background:var(--line);color:var(--fg)}
+nav svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+body{padding-bottom:80px}#sign{bottom:78px}
+#trip{grid-column:1/-1;display:grid;grid-template-columns:repeat(4,1fr);border-top:1px solid var(--line);padding-top:8px;margin-left:72px}
+#trip b{display:block;font-size:18px}
+@media(orientation:landscape) and (max-height:600px){
+nav{top:0;right:auto;width:72px;grid-template-columns:1fr;grid-template-rows:repeat(4,1fr);border-top:0;border-right:1px solid var(--line);padding:4px 4px 4px max(4px,env(safe-area-inset-left));width:calc(72px + env(safe-area-inset-left))}
+body{padding:6px max(10px,env(safe-area-inset-right)) 8px calc(82px + env(safe-area-inset-left))}
+#msg{padding:2px 0;font-size:12px}
+#arc{max-height:30vh}#spd{font-size:28vh;margin-top:-14%}
+#dash .v{font-size:6vh;margin-bottom:1.5vh}#bar{margin-bottom:1.5vh}
+#sign{left:calc(82px + env(safe-area-inset-left));bottom:8px;width:54px;height:54px;font-size:20px}
+#view{height:55vh}}
+</style>
+</head>
+<body>
+<header><i id="dot"></i><b>Mi patinete</b><span id="clock"></span><button id="con">Conectar</button></header>
+<nav><button data-p="dash" class="on"><svg viewBox="0 0 24 24"><path d="M4 17a8 8 0 1116 0M12 17l4-5"/></svg>Panel</button><button data-p="all"><svg viewBox="0 0 24 24"><path d="M5 20V10M12 20V4M19 20v-7"/></svg>Datos</button><button data-p="map"><svg viewBox="0 0 24 24"><path d="M12 21s-7-6-7-11a7 7 0 0114 0c0 5-7 11-7 11zM12 8v4"/></svg>Mapa</button><button data-p="cfg"><svg viewBox="0 0 24 24"><path d="M4 7h16M4 17h16M9 4v6M15 14v6"/></svg>Ajustes</button></nav>
+<p id="msg">Cierra VESC Tool antes de conectar.</p>
+<main id="dash">
+<section>
+<span class="k">Batería estimada</span><span class="v" id="soc">—</span><div id="bar"><div id="fill"></div></div>
+<span class="k">Temp. controladora</span><span class="v" id="tf">—</span>
+<span class="k">Temp. motor</span><span class="v" id="tm">—</span>
+</section>
+<section id="mid"><svg id="arc" viewBox="0 0 200 108" aria-label="Aceleración a la derecha, regeneración a la izquierda">
+<path class="bg" d="M10 100A90 90 0 0 1 190 100"/>
+<path id="acc" d="M100 10A90 90 0 0 1 190 100" pathLength="100"/>
+<path id="reg" d="M100 10A90 90 0 0 0 10 100" pathLength="100"/></svg><div id="spd">0</div><span class="k">km/h</span></section>
+<section>
+<span class="k">Potencia</span><span class="v" id="pw">—</span>
+<span class="k">Voltaje</span><span class="v" id="vo">—</span>
+<span class="k">Corriente batería</span><span class="v" id="ib">—</span>
+</section>
+<div id="trip"><div><span class="k">Autonomía aprox.</span><b id="rng">—</b></div><div><span class="k">Distancia</span><b id="dis">—</b></div><div><span class="k">Máxima</span><b id="vmax">—</b></div><div><span class="k">Estado</span><b id="st">Sin datos</b></div></div>
+</main>
+<main id="all"></main>
+<main id="map"><form id="find"><input id="q" placeholder="¿A dónde vas?"><button>Buscar</button><button type="button" id="gm">Google Maps</button></form><div id="view"></div><button id="rec">Grabar ruta</button><div id="saved"></div></main>
+<div id="sign" title="Límite">25</div>
+<main id="cfg">
+<button id="demo">Probar demo</button><button id="snd">Pitido: sí</button><button id="theme">Claro/oscuro</button>
+<label>Capacidad de batería (Wh)<input id="wh" type="number" value="1000"></label>
+<label>Pares de polos<input id="pp" type="number" value="15"></label>
+<label>Diámetro de rueda (mm)<input id="wd" type="number" value="254"></label>
+<label>Reducción (1 si motor en rueda)<input id="gr" type="number" step="0.01" value="1"></label>
+<label>Celdas en serie<input id="cs" type="number" value="16"></label>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+const UART='6e400001-b5a3-f393-e0a9-e50e24dcca9e',RX='6e400002-b5a3-f393-e0a9-e50e24dcca9e',TX='6e400003-b5a3-f393-e0a9-e50e24dcca9e';
+for(const i of ['pp','wd','gr','cs','wh']){try{const s=localStorage.getItem(i);if(s)$(i).value=s}catch(e){}
+  $(i).onchange=()=>{try{localStorage.setItem(i,$(i).value)}catch(e){}}}
+document.querySelectorAll('[data-p]').forEach(b=>b.onclick=()=>{
+  for(const p of ['dash','all','cfg','map'])$(p).style.display=p===b.dataset.p?'grid':'none';
+  document.querySelectorAll('[data-p]').forEach(x=>x.classList.toggle('on',x===b));
+  if(b.dataset.p==='map')openMap()});
+$('theme').onclick=()=>document.body.parentElement.classList.toggle('dark');
+
+function crc16(d){let c=0;for(const b of d){c^=b<<8;for(let i=0;i<8;i++)c=(c&0x8000?(c<<1)^0x1021:c<<1)&0xffff}return c}
+// Solo se envía COMM_GET_VALUES (4): lectura, nunca cambia la configuración
+const REQ=new Uint8Array([2,1,4,crc16([4])>>8,crc16([4])&255,3]);
+
+let buf=[];
+function feed(bytes){
+  buf.push(...bytes);
+  while(buf.length){
+    if(buf[0]!==2&&buf[0]!==3){buf.shift();continue}
+    const h=buf[0];if(buf.length<h)return;
+    const n=h===2?buf[1]:(buf[1]<<8)|buf[2],total=h+n+3;
+    if(n>600){buf.shift();continue}
+    if(buf.length<total)return;
+    const p=buf.slice(h,h+n);
+    if(buf[total-1]===3&&crc16(p)===((buf[h+n]<<8)|buf[h+n+1])){buf.splice(0,total);if(p[0]===4&&p.length>=54)parse(p)}
+    else buf.shift();
+  }
+}
+function parse(p){
+  const d=new DataView(new Uint8Array(p).buffer);let o=1;
+  const i16=s=>{const v=d.getInt16(o)/s;o+=2;return v},i32=s=>{const v=d.getInt32(o)/s;o+=4;return v};
+  const x={tf:i16(10),tm:i16(10),im:i32(100),ib:i32(100),id:i32(100),iq:i32(100),duty:i16(1000)*100,erpm:i32(1),v:i16(10),
+    ah:i32(1e4),ahr:i32(1e4),wh:i32(1e4),whr:i32(1e4),tac:i32(1),tabs:i32(1),fault:p[o]};
+  show(x);
+}
+let max=0,pmax=0,imax=0,t0=0,ac,lastBeep=0;
+let sound=true;
+try{sound=localStorage.getItem('snd')!=='0'}catch(e){}
+const paint=()=>$('snd').textContent='Pitido: '+(sound?'sí':'no');paint();
+$('snd').onclick=()=>{sound=!sound;paint();try{localStorage.setItem('snd',sound?'1':'0')}catch(e){}};
+const audio=()=>{ac=ac||new AudioContext();ac.resume()};
+function warn(spd){
+  const fast=spd>limit+.5;document.body.classList.toggle('fast',fast);
+  if(!fast||!sound||!ac||Date.now()-lastBeep<1000)return;
+  lastBeep=Date.now();const o=ac.createOscillator();o.frequency.value=1200;o.connect(ac.destination);o.start();o.stop(ac.currentTime+.25);
+  navigator.vibrate?.(200);
+}
+function show(x){
+  const pp=+$('pp').value||15,circ=Math.PI*(+$('wd').value||254)/1000,gr=+$('gr').value||1,cs=+$('cs').value||16;
+  t0=t0||Date.now();
+  const rpm=Math.abs(x.erpm)/pp,spd=rpm/gr*circ*60/1000,km=x.tabs/(6*pp)/gr*circ/1000,kw=x.v*x.ib/1000,cell=x.v/cs;
+  const soc=Math.round(Math.min(100,Math.max(0,(cell-3.3)/0.9*100))),hrs=(Date.now()-t0)/36e5;
+  max=Math.max(max,spd);pmax=Math.max(pmax,kw);imax=Math.max(imax,Math.abs(x.im));
+  const temp=t=>t<-40?'sin sensor':t.toFixed(0)+' °C';
+  warn(spd);
+  const top=Math.max(60,imax),pct=c=>Math.min(100,c/top*100),arc=(id,v)=>{$(id).style.strokeDasharray=v+' 200';$(id).style.opacity=v>.5?1:0};
+  arc('acc',pct(Math.max(0,x.im)));arc('reg',pct(Math.max(0,-x.im)));$('spd').textContent=Math.round(spd);$('soc').textContent=soc+' %';$('fill').style.width=soc+'%';
+  $('tf').textContent=temp(x.tf);$('tm').textContent=temp(x.tm);
+  $('tf').classList.toggle('hot',x.tf>70);$('tm').classList.toggle('hot',x.tm>90);
+  const used=km>0.5?(x.wh-x.whr)/km:0;
+  $('rng').textContent=used>1?Math.round((+$('wh').value||1000)*soc/100/used)+' km':'—';
+  $('dis').textContent=km.toFixed(1)+' km';$('vmax').textContent=Math.round(max)+' km/h';
+  const st=x.fault?'Fallo '+x.fault:x.tf>70?'Controladora caliente':x.tm>90?'Motor caliente':soc<20?'Batería baja':'Todo bien';
+  $('st').textContent=st;$('st').classList.toggle('hot',st!=='Todo bien');$('dot').classList.add('live');
+  $('pw').textContent=kw.toFixed(1)+' kW';$('vo').textContent=x.v.toFixed(1)+' V';$('ib').textContent=x.ib.toFixed(1)+' A';
+  if(x.fault)$('msg').textContent='Fallo del VESC, código '+x.fault;
+  const rows={'Velocidad máx. (km/h)':max.toFixed(1),'Distancia (km)':km.toFixed(2),'RPM mecánicas':rpm.toFixed(0),'ERPM':x.erpm,
+    'Duty (%)':x.duty.toFixed(1),'Corriente motor (A)':x.im.toFixed(1),'Pico motor (A)':imax.toFixed(1),'Id (A)':x.id.toFixed(1),'Iq (A)':x.iq.toFixed(1),
+    'Potencia máx. (kW)':pmax.toFixed(2),'Media por celda (V)':cell.toFixed(2),'Ah gastados':x.ah.toFixed(2),'Ah regenerados':x.ahr.toFixed(2),
+    'Wh gastados':x.wh.toFixed(1),'Wh regenerados':x.whr.toFixed(1),'Wh/km':km>0.05?((x.wh-x.whr)/km).toFixed(1):'—',
+    'Tiempo conectado (min)':(hrs*60).toFixed(0),'Tacómetro':x.tac,'Código de fallo':x.fault};
+  $('all').innerHTML=Object.entries(rows).map(([k,v])=>`<div><span class="k">${k}</span><span class="v">${v}</span></div>`).join('');
+}
+let timer;
+const stop=()=>{clearInterval(timer);buf=[];max=pmax=imax=t0=0;$('dot').classList.remove('live');$('st').textContent='Sin datos';for(const i of ['acc','reg'])$(i).style.opacity=0;document.body.classList.remove('fast')};
+$('con').onclick=async()=>{
+  audio();
+  if(!navigator.bluetooth){$('msg').textContent='Este navegador no permite Bluetooth. Usa Chrome en Android y abre la página con https.';return}
+  try{
+    stop();
+    const dev=await navigator.bluetooth.requestDevice({acceptAllDevices:true,optionalServices:[UART]});
+    $('msg').textContent='Conectando…';
+    const s=await(await dev.gatt.connect()).getPrimaryService(UART);
+    const tx=await s.getCharacteristic(TX),rx=await s.getCharacteristic(RX);
+    tx.addEventListener('characteristicvaluechanged',e=>feed(new Uint8Array(e.target.value.buffer)));
+    await tx.startNotifications();
+    dev.addEventListener('gattserverdisconnected',()=>{stop();$('spd').textContent='—';$('msg').textContent='Desconectado. Pulsa Conectar.'},{once:true});
+    let busy=false;
+    timer=setInterval(async()=>{if(busy)return;busy=true;try{await rx.writeValue(REQ)}catch(e){}busy=false},200);
+    $('msg').textContent='Conectado a '+(dev.name||'VESC');
+    navigator.wakeLock?.request('screen').catch(()=>{});
+  }catch(e){$('msg').textContent='No se pudo conectar: '+e.message}
+};
+$('demo').onclick=()=>{audio();stop();let t=0,bat=1;$('msg').textContent='Demo: datos inventados';
+  timer=setInterval(()=>{t+=.05;bat-=.001;if(bat<.8)bat=1;
+    const k=(1-Math.cos(t))/2,pp=+$('pp').value||15,gr=+$('gr').value||1,circ=Math.PI*(+$('wd').value||254)/1000,cs=+$('cs').value||16;
+    const erpm=80*k/(circ*60/1000)*gr*pp;
+    show({tf:30+15*k,tm:45+30*k,im:120*Math.sin(t),ib:60*Math.sin(t),id:0,iq:120*Math.sin(t),duty:90*k,erpm,v:cs*(3.3+.9*bat),ah:(1-bat)*20,ahr:.1,wh:(1-bat)*1200,whr:6,tac:40000,tabs:42000,fault:0})},100)};
+
+// Límite de la calle (OpenStreetMap), nunca por encima de 25
+let limit=25,pos,map,me,route,dest,asked=0;
+async function getLimit(){
+  if(Date.now()-asked<15000)return;asked=Date.now();
+  try{
+    const q=`[out:json];way(around:20,${pos[0]},${pos[1]})[highway][maxspeed];out tags 1;`;
+    const j=await(await fetch('https://overpass-api.de/api/interpreter?data='+encodeURIComponent(q))).json();
+    const v=parseInt(j.elements[0]?.tags.maxspeed);
+    limit=v>0?Math.min(v,25):25;$('sign').textContent=limit;
+  }catch(e){limit=25;$('sign').textContent=25}
+}
+let track=null,shown,routes=[];
+try{routes=JSON.parse(localStorage.getItem('routes'))||[]}catch(e){}
+const store=()=>{try{localStorage.setItem('routes',JSON.stringify(routes));return true}catch(e){$('msg').textContent='No se pudo guardar';return false}};
+function list(){
+  $('saved').replaceChildren(...routes.map((t,n)=>{
+    const d=document.createElement('p');d.append(t.name+' ');
+    const b=(txt,fn)=>{const x=document.createElement('button');x.textContent=txt;x.onclick=fn;d.append(x,' ')};
+    b('Ver',()=>{if(!map)return;shown?.remove();shown=L.polyline(t.pts.map(q=>[q[0],q[1]]),{color:'#d51f1f',weight:5}).addTo(map);map.fitBounds(shown.getBounds())});
+    b('Compartir',()=>share(t));
+    b('Borrar',()=>{if(d.dataset.ok){routes.splice(n,1);store();shown?.remove();list()}else{d.dataset.ok=1;$('msg').textContent='Pulsa Borrar otra vez para confirmar'}});
+    return d}));
+}
+async function share(t){
+  const gpx='<?xml version="1.0" encoding="UTF-8"?><gpx version="1.1" creator="Mi patinete" xmlns="http://www.topografix.com/GPX/1/1"><trk><trkseg>'+
+    t.pts.map(q=>`<trkpt lat="${q[0]}" lon="${q[1]}"><time>${new Date(q[2]).toISOString()}</time></trkpt>`).join('')+'</trkseg></trk></gpx>';
+  const file=new File([gpx],'ruta.gpx',{type:'text/xml'});
+  try{if(navigator.canShare?.({files:[file]})){await navigator.share({files:[file]});return}}catch(e){if(e.name==='AbortError')return}
+  const a=document.createElement('a');a.href=URL.createObjectURL(file);a.download='ruta.gpx';a.click();
+}
+$('rec').onclick=()=>{
+  if(!track){track=pos?[[...pos,Date.now()]]:[];$('rec').textContent='Parar y guardar';navigator.wakeLock?.request('screen').catch(()=>{});return}
+  if(track.length>1){routes.unshift({name:new Date().toLocaleString('es-ES',{dateStyle:'short',timeStyle:'short'}),pts:track});if(store())list()}
+  else $('msg').textContent='Ruta demasiado corta, no se ha guardado';
+  track=null;$('rec').textContent='Grabar ruta';
+};
+list();
+navigator.geolocation?.watchPosition(p=>{pos=[p.coords.latitude,p.coords.longitude];getLimit();
+  if(track&&p.coords.accuracy<30)track.push([...pos,p.timestamp]);
+  if(map){me.setLatLng(pos)}},()=>{$('msg').textContent='Activa la ubicación para el mapa'},{enableHighAccuracy:true});
+function openMap(){
+  if(!window.L){$('msg').textContent='No se pudo cargar el mapa';return}
+  if(!map){
+    map=L.map('view').setView(pos||[40.4168,-3.7038],15);
+    L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{attribution:'© OpenStreetMap'}).addTo(map);
+    me=L.circleMarker(pos||[40.4168,-3.7038],{radius:9}).addTo(map);
+  }
+  map.invalidateSize();if(pos)map.setView(pos,16);
+}
+$('find').onsubmit=async e=>{
+  e.preventDefault();
+  if(!map||!pos){$('msg').textContent='Aún no tengo tu ubicación';return}
+  try{
+    const f=await(await fetch('https://nominatim.openstreetmap.org/search?format=json&limit=1&q='+encodeURIComponent($('q').value))).json();
+    if(!f.length){$('msg').textContent='No encuentro ese sitio. Añade la ciudad.';return}
+    dest=[+f[0].lat,+f[0].lon];
+    const j=await(await fetch(`https://routing.openstreetmap.de/routed-bike/route/v1/driving/${pos[1]},${pos[0]};${dest[1]},${dest[0]}?overview=full&geometries=geojson`)).json();
+    route?.remove();
+    route=L.geoJSON(j.routes[0].geometry,{style:{weight:6}}).addTo(map);map.fitBounds(route.getBounds());
+    $('msg').textContent=(j.routes[0].distance/1000).toFixed(1)+' km en bici hasta el destino';
+  }catch(err){$('msg').textContent='No se pudo calcular la ruta'}
+};
+$('gm').onclick=()=>{
+  const d=$('q').value||(dest&&dest.join(','));
+  if(d)open('https://www.google.com/maps/dir/?api=1&travelmode=bicycling&destination='+encodeURIComponent(d));
+};
+const tick=()=>$('clock').textContent=new Date().toLocaleTimeString('es-ES',{hour:'2-digit',minute:'2-digit'});tick();setInterval(tick,10000);
+</script>
+</body>
+</html>
