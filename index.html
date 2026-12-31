@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Mi patinete</title>
+<title>Pantalla de VESC</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon.svg">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
@@ -29,7 +29,7 @@ button.on{border-color:var(--ac);color:var(--ac)}
 #fill{height:100%;width:0;background:var(--ok)}
 #all,#cfg{display:none;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:4px 14px}
 #all div{border-bottom:1px solid var(--line)}
-#all .v{font-size:22px;margin:2px 0 6px}
+#all div{min-width:0}#all .v{overflow-wrap:anywhere;font-size:22px;margin:2px 0 6px}
 label{color:var(--mut);font-size:14px}label input{width:100%;margin-top:4px}
 .hot{color:var(--hot)}
 body.fast{background:var(--hot);color:var(--bg);--mut:var(--bg);--line:var(--bg);--ac:var(--bg);--ok:var(--bg)}body.fast .hot{color:var(--bg)}
@@ -58,7 +58,7 @@ body{padding:6px max(10px,env(safe-area-inset-right)) 8px calc(82px + env(safe-a
 </style>
 </head>
 <body>
-<header><i id="dot"></i><b>Mi patinete</b><span id="clock"></span><button id="con">Conectar</button></header>
+<header><i id="dot"></i><b>Pantalla de VESC</b><span id="clock"></span><button id="con">Conectar</button></header>
 <nav><button data-p="dash" class="on"><svg viewBox="0 0 24 24"><path d="M4 17a8 8 0 1116 0M12 17l4-5"/></svg>Panel</button><button data-p="all"><svg viewBox="0 0 24 24"><path d="M5 20V10M12 20V4M19 20v-7"/></svg>Datos</button><button data-p="map"><svg viewBox="0 0 24 24"><path d="M12 21s-7-6-7-11a7 7 0 0114 0c0 5-7 11-7 11zM12 8v4"/></svg>Mapa</button><button data-p="cfg"><svg viewBox="0 0 24 24"><path d="M4 7h16M4 17h16M9 4v6M15 14v6"/></svg>Ajustes</button></nav>
 <p id="msg">Cierra VESC Tool antes de conectar.</p>
 <main id="dash">
@@ -156,11 +156,11 @@ function show(x){
   $('st').textContent=st;$('st').classList.toggle('hot',st!=='Todo bien');$('dot').classList.add('live');
   $('pw').textContent=kw.toFixed(1)+' kW';$('vo').textContent=x.v.toFixed(1)+' V';$('ib').textContent=x.ib.toFixed(1)+' A';
   if(x.fault)$('msg').textContent='Fallo del VESC, código '+x.fault;
-  const rows={'Velocidad máx. (km/h)':max.toFixed(1),'Distancia (km)':km.toFixed(2),'RPM mecánicas':rpm.toFixed(0),'ERPM':x.erpm,
+  const rows={'Velocidad máx. (km/h)':max.toFixed(1),'Distancia (km)':km.toFixed(2),'RPM mecánicas':rpm.toFixed(0),'ERPM (milers)':(x.erpm/1000).toFixed(1),
     'Duty (%)':x.duty.toFixed(1),'Corriente motor (A)':x.im.toFixed(1),'Pico motor (A)':imax.toFixed(1),'Id (A)':x.id.toFixed(1),'Iq (A)':x.iq.toFixed(1),
     'Potencia máx. (kW)':pmax.toFixed(2),'Media por celda (V)':cell.toFixed(2),'Ah gastados':x.ah.toFixed(2),'Ah regenerados':x.ahr.toFixed(2),
     'Wh gastados':x.wh.toFixed(1),'Wh regenerados':x.whr.toFixed(1),'Wh/km':km>0.05?((x.wh-x.whr)/km).toFixed(1):'—',
-    'Tiempo conectado (min)':(hrs*60).toFixed(0),'Tacómetro':x.tac,'Código de fallo':x.fault};
+    'Tiempo conectado (min)':(hrs*60).toFixed(0),'Tacómetro (miles)':(x.tac/1000).toFixed(1),'Código de fallo':x.fault};
   $('all').innerHTML=Object.entries(rows).map(([k,v])=>`<div><span class="k">${k}</span><span class="v">${v}</span></div>`).join('');
 }
 let timer;
