@@ -55,17 +55,23 @@ body{padding:6px max(10px,env(safe-area-inset-right)) 8px calc(82px + env(safe-a
 #dash .v{font-size:6vh;margin-bottom:1.5vh}#bar{margin-bottom:1.5vh}
 #sign{left:calc(82px + env(safe-area-inset-left));bottom:8px;width:54px;height:54px;font-size:20px}
 #view{height:55vh}}
+#mot{display:none;grid-template-columns:1fr 1fr;gap:12px;align-content:start}
+#mot p{border-bottom:1px solid var(--line);padding:4px 0}#mot b{display:block;font-size:20px}
+select{font:inherit;width:100%;margin-top:4px;padding:8px;background:var(--bg);color:var(--fg);border:1px solid var(--line);border-radius:8px}
+nav{grid-template-columns:repeat(5,1fr)}
+@media(orientation:landscape) and (max-height:600px){nav{grid-template-columns:1fr;grid-template-rows:repeat(5,1fr)}#dash .v{font-size:5vh;margin-bottom:1vh}}
 </style>
 </head>
 <body>
 <header><i id="dot"></i><b>Pantalla de VESC</b><span id="clock"></span><button id="con">Conectar</button></header>
-<nav><button data-p="dash" class="on"><svg viewBox="0 0 24 24"><path d="M4 17a8 8 0 1116 0M12 17l4-5"/></svg>Panel</button><button data-p="all"><svg viewBox="0 0 24 24"><path d="M5 20V10M12 20V4M19 20v-7"/></svg>Datos</button><button data-p="map"><svg viewBox="0 0 24 24"><path d="M12 21s-7-6-7-11a7 7 0 0114 0c0 5-7 11-7 11zM12 8v4"/></svg>Mapa</button><button data-p="cfg"><svg viewBox="0 0 24 24"><path d="M4 7h16M4 17h16M9 4v6M15 14v6"/></svg>Ajustes</button></nav>
+<nav><button data-p="dash" class="on"><svg viewBox="0 0 24 24"><path d="M4 17a8 8 0 1116 0M12 17l4-5"/></svg>Panel</button><button data-p="all"><svg viewBox="0 0 24 24"><path d="M5 20V10M12 20V4M19 20v-7"/></svg>Datos</button><button data-p="mot"><svg viewBox="0 0 24 24"><path d="M12 4a8 8 0 100 16 8 8 0 000-16zM12 9a3 3 0 100 6 3 3 0 000-6z"/></svg>Motores</button><button data-p="map"><svg viewBox="0 0 24 24"><path d="M12 21s-7-6-7-11a7 7 0 0114 0c0 5-7 11-7 11zM12 8v4"/></svg>Mapa</button><button data-p="cfg"><svg viewBox="0 0 24 24"><path d="M4 7h16M4 17h16M9 4v6M15 14v6"/></svg>Ajustes</button></nav>
 <p id="msg">Cierra VESC Tool antes de conectar.</p>
 <main id="dash">
 <section>
 <span class="k">Batería estimada</span><span class="v" id="soc">—</span><div id="bar"><div id="fill"></div></div>
 <span class="k">Temp. controladora</span><span class="v" id="tf">—</span>
-<span class="k">Temp. motor</span><span class="v" id="tm">—</span>
+<span class="k">M. Delantero</span><span class="v" id="tmf">—</span>
+<span class="k">M. Trasero</span><span class="v" id="tmr">—</span>
 </section>
 <section id="mid"><svg id="arc" viewBox="0 0 200 108" aria-label="Aceleración a la derecha, regeneración a la izquierda">
 <path class="bg" d="M10 100A90 90 0 0 1 190 100"/>
@@ -79,9 +85,11 @@ body{padding:6px max(10px,env(safe-area-inset-right)) 8px calc(82px + env(safe-a
 <div id="trip"><div><span class="k">Autonomía aprox.</span><b id="rng">—</b></div><div><span class="k">Distancia</span><b id="dis">—</b></div><div><span class="k">Máxima</span><b id="vmax">—</b></div><div><span class="k">Estado</span><b id="st">Sin datos</b></div></div>
 </main>
 <main id="all"></main>
+<main id="mot"></main>
 <main id="map"><form id="find"><input id="q" placeholder="¿A dónde vas?"><button>Buscar</button><button type="button" id="gm">Google Maps</button></form><div id="view"></div><button id="rec">Grabar ruta</button><div id="saved"></div></main>
 <div id="sign" title="Límite">25</div>
 <main id="cfg">
+<label>El Bluetooth está en el motor<select id="bt"><option value="r">Trasero</option><option value="f">Delantero</option></select></label>
 <button id="demo">Probar demo</button><button id="snd">Pitido: sí</button><button id="theme">Claro/oscuro</button>
 <label>Capacidad de batería (Wh)<input id="wh" type="number" value="1000"></label>
 <label>Pares de polos<input id="pp" type="number" value="15"></label>
@@ -92,17 +100,19 @@ body{padding:6px max(10px,env(safe-area-inset-right)) 8px calc(82px + env(safe-a
 <script>
 const $=id=>document.getElementById(id);
 const UART='6e400001-b5a3-f393-e0a9-e50e24dcca9e',RX='6e400002-b5a3-f393-e0a9-e50e24dcca9e',TX='6e400003-b5a3-f393-e0a9-e50e24dcca9e';
-for(const i of ['pp','wd','gr','cs','wh']){try{const s=localStorage.getItem(i);if(s)$(i).value=s}catch(e){}
+for(const i of ['pp','wd','gr','cs','wh','bt']){try{const s=localStorage.getItem(i);if(s)$(i).value=s}catch(e){}
   $(i).onchange=()=>{try{localStorage.setItem(i,$(i).value)}catch(e){}}}
 document.querySelectorAll('[data-p]').forEach(b=>b.onclick=()=>{
-  for(const p of ['dash','all','cfg','map'])$(p).style.display=p===b.dataset.p?'grid':'none';
+  for(const p of ['dash','all','cfg','map','mot'])$(p).style.display=p===b.dataset.p?'grid':'none';
   document.querySelectorAll('[data-p]').forEach(x=>x.classList.toggle('on',x===b));
   if(b.dataset.p==='map')openMap()});
 $('theme').onclick=()=>document.body.parentElement.classList.toggle('dark');
 
 function crc16(d){let c=0;for(const b of d){c^=b<<8;for(let i=0;i<8;i++)c=(c&0x8000?(c<<1)^0x1021:c<<1)&0xffff}return c}
 // Solo se envía COMM_GET_VALUES (4): lectura, nunca cambia la configuración
-const REQ=new Uint8Array([2,1,4,crc16([4])>>8,crc16([4])&255,3]);
+const pack=p=>new Uint8Array([2,p.length,...p,crc16(p)>>8,crc16(p)&255,3]);
+const REQ=pack([4]),PING=pack([62]);
+let peer=null,other=null,otherAt=0;
 
 let buf=[];
 function feed(bytes){
@@ -114,7 +124,7 @@ function feed(bytes){
     if(n>600){buf.shift();continue}
     if(buf.length<total)return;
     const p=buf.slice(h,h+n);
-    if(buf[total-1]===3&&crc16(p)===((buf[h+n]<<8)|buf[h+n+1])){buf.splice(0,total);if(p[0]===4&&p.length>=54)parse(p)}
+    if(buf[total-1]===3&&crc16(p)===((buf[h+n]<<8)|buf[h+n+1])){buf.splice(0,total);if(p[0]===4&&p.length>=59)parse(p);else if(p[0]===62&&p.length>1)peer=p[1]}
     else buf.shift();
   }
 }
@@ -123,7 +133,10 @@ function parse(p){
   const i16=s=>{const v=d.getInt16(o)/s;o+=2;return v},i32=s=>{const v=d.getInt32(o)/s;o+=4;return v};
   const x={tf:i16(10),tm:i16(10),im:i32(100),ib:i32(100),id:i32(100),iq:i32(100),duty:i16(1000)*100,erpm:i32(1),v:i16(10),
     ah:i32(1e4),ahr:i32(1e4),wh:i32(1e4),whr:i32(1e4),tac:i32(1),tabs:i32(1),fault:p[o]};
-  show(x);
+  if(p[58]===peer){other=x;otherAt=Date.now();return}
+  const y=Date.now()-otherAt<1500?other:null,c={...x,m:[x,y]};
+  if(y){for(const k of ['im','ib','iq','ah','ahr','wh','whr'])c[k]=x[k]+y[k];c.tf=Math.max(x.tf,y.tf);c.tm=Math.max(x.tm,y.tm);c.fault=x.fault||y.fault}
+  show(c);
 }
 let max=0,pmax=0,imax=0,t0=0,ac,lastBeep=0;
 let sound=true;
@@ -147,8 +160,15 @@ function show(x){
   warn(spd);
   const top=Math.max(60,imax),pct=c=>Math.min(100,c/top*100),arc=(id,v)=>{$(id).style.strokeDasharray=v+' 200';$(id).style.opacity=v>.5?1:0};
   arc('acc',pct(Math.max(0,x.im)));arc('reg',pct(Math.max(0,-x.im)));$('spd').textContent=Math.round(spd);$('soc').textContent=soc+' %';$('fill').style.width=soc+'%';
-  $('tf').textContent=temp(x.tf);$('tm').textContent=temp(x.tm);
-  $('tf').classList.toggle('hot',x.tf>70);$('tm').classList.toggle('hot',x.tm>90);
+  $('tf').textContent=temp(x.tf);const [loc,can]=x.m,bf=$('bt').value==='f',front=bf?loc:can,rear=bf?can:loc;
+  const motor=(name,d,id)=>{
+    $(id).textContent=d?temp(d.tm):'—';$(id).classList.toggle('hot',!!d&&d.tm>90);
+    const rows=d?{'Temp. motor':temp(d.tm),'Temp. controladora':temp(d.tf),'Corriente motor':d.im.toFixed(1)+' A','Corriente batería':d.ib.toFixed(1)+' A',
+      'Potencia':(d.v*d.ib/1000).toFixed(2)+' kW','Duty':d.duty.toFixed(1)+' %','ERPM (miles)':(d.erpm/1000).toFixed(1),
+      'Id':d.id.toFixed(1)+' A','Iq':d.iq.toFixed(1)+' A','Fallo':d.fault}:{'Estado':'Sin datos'};
+    return `<section><h3>${name}</h3>`+Object.entries(rows).map(([k,v])=>`<p><span class="k">${k}</span><b>${v}</b></p>`).join('')+'</section>'};
+  $('mot').innerHTML=motor('M. Delantero',front,'tmf')+motor('M. Trasero',rear,'tmr');
+  $('tf').classList.toggle('hot',x.tf>70);
   const used=km>0.5?(x.wh-x.whr)/km:0;
   $('rng').textContent=used>1?Math.round((+$('wh').value||1000)*soc/100/used)+' km':'—';
   $('dis').textContent=km.toFixed(1)+' km';$('vmax').textContent=Math.round(max)+' km/h';
@@ -164,7 +184,7 @@ function show(x){
   $('all').innerHTML=Object.entries(rows).map(([k,v])=>`<div><span class="k">${k}</span><span class="v">${v}</span></div>`).join('');
 }
 let timer;
-const stop=()=>{clearInterval(timer);buf=[];max=pmax=imax=t0=0;$('dot').classList.remove('live');$('st').textContent='Sin datos';for(const i of ['acc','reg'])$(i).style.opacity=0;document.body.classList.remove('fast')};
+const stop=()=>{clearInterval(timer);buf=[];peer=other=null;otherAt=0;max=pmax=imax=t0=0;$('dot').classList.remove('live');$('st').textContent='Sin datos';for(const i of ['acc','reg'])$(i).style.opacity=0;document.body.classList.remove('fast')};
 $('con').onclick=async()=>{
   audio();
   if(!navigator.bluetooth){$('msg').textContent='Este navegador no permite Bluetooth. Usa Chrome en Android y abre la página con https.';return}
@@ -177,8 +197,10 @@ $('con').onclick=async()=>{
     tx.addEventListener('characteristicvaluechanged',e=>feed(new Uint8Array(e.target.value.buffer)));
     await tx.startNotifications();
     dev.addEventListener('gattserverdisconnected',()=>{stop();$('spd').textContent='—';$('msg').textContent='Desconectado. Pulsa Conectar.'},{once:true});
-    let busy=false;
-    timer=setInterval(async()=>{if(busy)return;busy=true;try{await rx.writeValue(REQ)}catch(e){}busy=false},200);
+    let busy=false,n=0;
+    await rx.writeValue(PING);
+    timer=setInterval(async()=>{if(busy)return;busy=true;n++;
+      try{await rx.writeValue(n%2&&peer!==null?pack([34,peer,4]):REQ);if(peer===null&&n%50===0)await rx.writeValue(PING)}catch(e){}busy=false},100);
     $('msg').textContent='Conectado a '+(dev.name||'VESC');
     navigator.wakeLock?.request('screen').catch(()=>{});
   }catch(e){$('msg').textContent='No se pudo conectar: '+e.message}
@@ -187,7 +209,8 @@ $('demo').onclick=()=>{audio();stop();let t=0,bat=1;$('msg').textContent='Demo: 
   timer=setInterval(()=>{t+=.05;bat-=.001;if(bat<.8)bat=1;
     const k=(1-Math.cos(t))/2,pp=+$('pp').value||15,gr=+$('gr').value||1,circ=Math.PI*(+$('wd').value||254)/1000,cs=+$('cs').value||16;
     const erpm=80*k/(circ*60/1000)*gr*pp;
-    show({tf:30+15*k,tm:45+30*k,im:120*Math.sin(t),ib:60*Math.sin(t),id:0,iq:120*Math.sin(t),duty:90*k,erpm,v:cs*(3.3+.9*bat),ah:(1-bat)*20,ahr:.1,wh:(1-bat)*1200,whr:6,tac:40000,tabs:42000,fault:0})},100)};
+    const d={tf:30+15*k,tm:45+30*k,im:60*Math.sin(t),ib:30*Math.sin(t),id:0,iq:60*Math.sin(t),duty:90*k,erpm,fault:0,v:cs*(3.3+.9*bat)};
+    show({...d,tm:48+32*k,im:2*d.im,ib:2*d.ib,iq:2*d.iq,ah:(1-bat)*20,ahr:.1,wh:(1-bat)*1200,whr:6,tac:40000,tabs:42000,m:[d,{...d,tf:32+16*k,tm:48+32*k}]})},100)};
 
 // Límite de la calle (OpenStreetMap), nunca por encima de 25
 let limit=25,pos,map,me,route,dest,asked=0;
